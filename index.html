@@ -64,8 +64,12 @@ footer{text-align:center;color:#777;font-size:11px;padding:10px 18px 28px}
 <h2>٤. ضبط توقيت الكلمات</h2>
 <p class="hint">هذه أداة ضبط ومراجعة للكلمات أثناء الاستماع، وليست محرك محاذاة تلقائياً. شغّل المقطع واضغط «تسجيل بداية الكلمة» عند سماع بداية كل كلمة. لا تحتاج إلى كتابة أوقات يدوياً.</p>
 <div class="preview" style="min-height:110px"><div id="activeWord" class="previewText">الكلمة الحالية ستظهر هنا</div></div>
+<label for="alignApi">رابط خادم المحاذاة الصوتية</label>
+<input id="alignApi" type="text" inputmode="url" placeholder="ضع رابط الخادم بعد نشره، مثال: https://your-service.example">
+<p class="hint">المحاذاة الآلية تعمل عبر خادم Python منفصل؛ لن تعمل قبل نشر مجلد backend وتشغيله.</p>
 <div class="actions">
-<button id="prepareWords" type="button">تحميل كلمات التقسيمات</button>
+<button id="autoAlign" type="button">محاذاة الكلمات تلقائياً</button>
+<button id="prepareWords" type="button" class="secondary">تحميل الكلمات للمراجعة اليدوية</button>
 <button id="markWord" type="button" class="secondary">تسجيل بداية الكلمة</button>
 <button id="undoWord" type="button" class="secondary">تراجع عن آخر كلمة</button>
 </div>
@@ -128,6 +132,40 @@ function renderWordList(){
  });
  document.getElementById('wordProgress').textContent='تم تسجيل '+timedWords.filter(w=>w.start!==null).length+' من '+timedWords.length+' كلمة.';
 }
+document.getElementById('autoAlign').addEventListener('click',async()=>{
+ const file=fileInput.files&&fileInput.files[0];
+ const api=document.getElementById('alignApi').value.trim().replace(/\\/$/,'');
+ const lines=document.getElementById('textInput').value.split(/\\n+/).map(x=>x.trim()).filter(Boolean);
+ const s=Math.max(0,Number(startInput.value)||0),e=Number(endInput.value);
+ if(!file){alert('ارفع ملف التلاوة أولاً');return;}
+ if(!api){alert('ضع رابط خادم المحاذاة بعد نشره أولاً.');return;}
+ if(!lines.length){alert('أدخل تقسيمات النص أولاً.');return;}
+ if(!(e>s)){alert('تحقق من بداية المقطع ونهايته.');return;}
+ const status=document.getElementById('syncStatus');
+ status.textContent='جارٍ إرسال الصوت والنص إلى محرك المحاذاة...';
+ const form=new FormData();
+ form.append('audio_file',file);
+ form.append('segments_json',JSON.stringify(lines));
+ form.append('clip_start',String(s));
+ form.append('clip_end',String(e));
+ try{
+  const response=await fetch(api+'/align',{method:'POST',body:form});
+  const data=await response.json();
+  if(!response.ok)throw new Error(data.detail||'تعذر إكمال المحاذاة');
+  timedWords=[];
+  data.segments.forEach(group=>group.words.forEach(word=>timedWords.push({
+   text:word.text,segmentIndex:group.segment_index,
+   start:Math.max(0,word.start-s),end:Math.max(0,word.end-s),
+   confidence:word.confidence??null
+  })));
+  wordCursor=timedWords.length;
+  renderWordList();
+  document.getElementById('activeWord').textContent='اكتملت المحاذاة — راجع الكلمات والتوقيتات';
+  status.textContent='اكتملت المحاذاة الآلية. '+data.warning;
+ }catch(error){
+  status.textContent='فشلت المحاذاة: '+error.message;
+ }
+});
 document.getElementById('prepareWords').addEventListener('click',()=>{
  const groups=getSegmentWords();timedWords=[];
  groups.forEach(g=>g.words.forEach((word,index)=>timedWords.push({text:word,segmentIndex:g.segmentIndex,start:null,end:null})));
