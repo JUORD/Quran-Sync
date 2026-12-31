@@ -61,7 +61,24 @@ footer{text-align:center;color:#777;font-size:11px;padding:10px 18px 28px}
 <div class="status" id="syncStatus">واجهة النسخة الأولية — محرك المزامنة الصوتية قيد التنفيذ.</div>
 </section>
 <section class="card">
-<h2>٤. إعدادات الفيديو</h2>
+<h2>٤. ضبط توقيت الكلمات</h2>
+<p class="hint">هذه أداة ضبط ومراجعة للكلمات أثناء الاستماع، وليست محرك محاذاة تلقائياً. شغّل المقطع واضغط «تسجيل بداية الكلمة» عند سماع بداية كل كلمة. لا تحتاج إلى كتابة أوقات يدوياً.</p>
+<div class="preview" style="min-height:110px"><div id="activeWord" class="previewText">الكلمة الحالية ستظهر هنا</div></div>
+<div class="actions">
+<button id="prepareWords" type="button">تحميل كلمات التقسيمات</button>
+<button id="markWord" type="button" class="secondary">تسجيل بداية الكلمة</button>
+<button id="undoWord" type="button" class="secondary">تراجع عن آخر كلمة</button>
+</div>
+<p id="wordProgress" class="status">لم يتم تجهيز الكلمات بعد.</p>
+<div id="wordList"></div>
+<div class="actions">
+<button id="previewSync" type="button">معاينة التزامن</button>
+<button id="downloadTiming" type="button" class="secondary">تنزيل بيانات التوقيت</button>
+</div>
+<p class="small">بيانات التوقيت تُحفظ في ملف JSON للمراجعة. تصدير MP4 ومحاذاة الكلمات آلياً غير متاحين بعد.</p>
+</section>
+<section class="card">
+<h2>٥. إعدادات الفيديو</h2>
 <div class="grid"><div><label>نسبة العرض</label><input type="text" value="16:9" readonly></div><div><label>الدقة</label><input type="text" value="1920 × 1080" readonly></div></div>
 <label>الخط</label><input type="text" value="Lazer Regular" readonly>
 <p class="hint">يلزم إضافة ملف الخط إلى المشروع حتى يظهر بالشكل الأصلي على كل الأجهزة.</p>
@@ -75,6 +92,7 @@ const startInput=document.getElementById('start');
 const endInput=document.getElementById('end');
 const preview=document.getElementById('previewText');
 let objectUrl=null,rangeTimer=null;
+let timedWords=[],wordCursor=0,previewTimer=null;
 fileInput.addEventListener('change',()=>{
  const file=fileInput.files&&fileInput.files[0];if(!file)return;
  if(objectUrl)URL.revokeObjectURL(objectUrl);
@@ -95,6 +113,68 @@ document.getElementById('buildSegments').addEventListener('click',()=>{
  const root=document.getElementById('segments');root.replaceChildren();
  lines.forEach((line,i)=>{const el=document.createElement('div');el.className='segment';el.textContent=(i+1)+'. '+line;root.appendChild(el);});
  if(lines.length)preview.textContent=lines[0];
+});
+
+function getSegmentWords(){
+ const lines=document.getElementById('textInput').value.split(/\\n+/).map(x=>x.trim()).filter(Boolean);
+ return lines.map((line,segmentIndex)=>({segmentIndex,text:line,words:line.split(/\\s+/).filter(Boolean)}));
+}
+function renderWordList(){
+ const root=document.getElementById('wordList');root.replaceChildren();
+ timedWords.forEach((w,i)=>{
+  const el=document.createElement('div');el.className='segment';
+  el.textContent=(i+1)+'. '+w.text+' — '+(w.start===null?'لم يُسجّل':w.start.toFixed(2)+' ثانية');
+  root.appendChild(el);
+ });
+ document.getElementById('wordProgress').textContent='تم تسجيل '+timedWords.filter(w=>w.start!==null).length+' من '+timedWords.length+' كلمة.';
+}
+document.getElementById('prepareWords').addEventListener('click',()=>{
+ const groups=getSegmentWords();timedWords=[];
+ groups.forEach(g=>g.words.forEach((word,index)=>timedWords.push({text:word,segmentIndex:g.segmentIndex,start:null,end:null})));
+ wordCursor=0;renderWordList();
+ document.getElementById('activeWord').textContent=timedWords[0]?.text||'لا توجد كلمات';
+});
+document.getElementById('markWord').addEventListener('click',()=>{
+ if(!audio.src){alert('ارفع ملف التلاوة أولاً');return;}
+ if(!timedWords.length){alert('اضغط «تحميل كلمات التقسيمات» أولاً');return;}
+ if(wordCursor>=timedWords.length){alert('تم تسجيل جميع الكلمات.');return;}
+ const offset=Math.max(0,Number(startInput.value)||0);
+ const t=Math.max(0,audio.currentTime-offset);
+ if(wordCursor>0)timedWords[wordCursor-1].end=t;
+ timedWords[wordCursor].start=t;
+ wordCursor++;
+ document.getElementById('activeWord').textContent=timedWords[wordCursor]?.text||'اكتمل تسجيل الكلمات';
+ renderWordList();
+});
+document.getElementById('undoWord').addEventListener('click',()=>{
+ if(wordCursor===0)return;
+ wordCursor--;timedWords[wordCursor].start=null;timedWords[wordCursor].end=null;
+ if(wordCursor>0)timedWords[wordCursor-1].end=null;
+ document.getElementById('activeWord').textContent=timedWords[wordCursor].text;
+ renderWordList();
+});
+document.getElementById('previewSync').addEventListener('click',()=>{
+ if(!timedWords.length||timedWords.some(w=>w.start===null)){alert('سجّل بداية كل الكلمات أولاً.');return;}
+ if(!audio.src){alert('ارفع ملف التلاوة أولاً');return;}
+ clearInterval(previewTimer);
+ const offset=Math.max(0,Number(startInput.value)||0);
+ audio.currentTime=offset;audio.play();
+ previewTimer=setInterval(()=>{
+  const t=audio.currentTime-offset;
+  let current=null;
+  for(let i=0;i<timedWords.length;i++){
+   if(timedWords[i].start<=t)current=timedWords[i];else break;
+  }
+  document.getElementById('previewText').textContent=current?current.text:'';
+  if(audio.paused||audio.ended||audio.currentTime>=Number(endInput.value)){
+   clearInterval(previewTimer);audio.pause();
+  }
+ },40);
+});
+document.getElementById('downloadTiming').addEventListener('click',()=>{
+ if(!timedWords.length){alert('لا توجد بيانات توقيت لتنزيلها');return;}
+ const blob=new Blob([JSON.stringify({start:Number(startInput.value)||0,end:Number(endInput.value)||0,words:timedWords},null,2)],{type:'application/json'});
+ const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='quran-sync-timings.json';a.click();URL.revokeObjectURL(url);
 });
 </script>
 </body>
