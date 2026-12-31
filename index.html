@@ -120,8 +120,8 @@ document.getElementById('buildSegments').addEventListener('click',()=>{
 });
 
 function getSegmentWords(){
- const lines=document.getElementById('textInput').value.split(/\\n+/).map(x=>x.trim()).filter(Boolean);
- return lines.map((line,segmentIndex)=>({segmentIndex,text:line,words:line.split(/\\s+/).filter(Boolean)}));
+ const lines=document.getElementById('textInput').value.split(/\n+/).map(x=>x.trim()).filter(Boolean);
+ return lines.map((line,segmentIndex)=>({segmentIndex,text:line,words:line.split(/\s+/).filter(Boolean)}));
 }
 function renderWordList(){
  const root=document.getElementById('wordList');root.replaceChildren();
@@ -135,7 +135,7 @@ function renderWordList(){
 document.getElementById('autoAlign').addEventListener('click',async()=>{
  const file=fileInput.files&&fileInput.files[0];
  const api=document.getElementById('alignApi').value.trim().replace(/\\/$/,'');
- const lines=document.getElementById('textInput').value.split(/\\n+/).map(x=>x.trim()).filter(Boolean);
+ const lines=document.getElementById('textInput').value.split(/\n+/).map(x=>x.trim()).filter(Boolean);
  const s=Math.max(0,Number(startInput.value)||0),e=Number(endInput.value);
  if(!file){alert('ارفع ملف التلاوة أولاً');return;}
  if(!api){alert('ضع رابط خادم المحاذاة بعد نشره أولاً.');return;}
