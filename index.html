@@ -344,6 +344,7 @@ document.getElementById('downloadTiming').addEventListener('click',()=>{
 const rulerViewport=document.getElementById('rulerViewport');
 const rulerTicks=document.getElementById('rulerTicks');
 const rulerWords=document.getElementById('rulerWords');
+const rulerTime=document.getElementById('rulerTime');
 let rulerOffset=0,rulerDragging=false,rulerLastX=0;
 const RULER_PPS=90; // 0.1 second = 9px; 1 second = 90px.
 function rulerSetMode(on){document.getElementById('rulerMode').classList.toggle('active',on);document.getElementById('classicModeBtn').classList.toggle('active',!on);document.getElementById('rulerModeBtn').classList.toggle('active',on);if(on)rulerRender();}
