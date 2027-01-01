@@ -77,9 +77,10 @@ footer{text-align:center;color:#777;font-size:11px;padding:10px 18px 28px}
 <div id="wordList"></div>
 <div class="actions">
 <button id="previewSync" type="button">معاينة التزامن</button>
+<button id="renderMp4" type="button">تصدير فيديو MP4 بدقة 1080p</button>
 <button id="downloadTiming" type="button" class="secondary">تنزيل بيانات التوقيت</button>
 </div>
-<p class="small">بيانات التوقيت تُحفظ في ملف JSON للمراجعة. تصدير MP4 ومحاذاة الكلمات آلياً غير متاحين بعد.</p>
+<p class="small">يُنتج الفيديو بخلفية سوداء وكلمة واحدة في كل لحظة، مع صوت الجزء المحدد. يلزم أن يكون خادم المحاذاة منشوراً لتصدير الفيديو.</p>
 </section>
 <section class="card">
 <h2>٥. إعدادات الفيديو</h2>
@@ -248,6 +249,55 @@ document.getElementById('previewSync').addEventListener('click',()=>{
    clearInterval(previewTimer);audio.pause();
   }
  },40);
+});
+
+document.getElementById('renderMp4').addEventListener('click',async()=>{
+ const file=fileInput.files&&fileInput.files[0];
+ const api=document.getElementById('alignApi').value.trim().replace(/\\/$/,'');
+ const s=Math.max(0,Number(startInput.value)||0),e=Number(endInput.value);
+ if(!file){alert('ارفع ملف التلاوة أولاً');return;}
+ if(!api){alert('ضع رابط خادم المحاذاة المنشور أولاً.');return;}
+ if(!timedWords.length||timedWords.some(w=>w.start===null)){alert('جهّز الكلمات وسجّل توقيتها أو نفّذ المحاذاة الآلية أولاً.');return;}
+ if(!(e>s)){alert('تحقق من بداية المقطع ونهايته.');return;}
+ const duration=e-s;
+ const exportWords=timedWords.map((w,i)=>({
+  text:w.text,
+  start:Number(w.start),
+  end:w.end===null||w.end===undefined
+   ?(timedWords[i+1]&&timedWords[i+1].start!==null?Number(timedWords[i+1].start):duration)
+   :Number(w.end)
+ }));
+ if(exportWords.some(w=>!Number.isFinite(w.start)||!Number.isFinite(w.end)||w.end<=w.start)){
+  alert('يوجد توقيت غير صحيح. راجع بداية ونهاية كل كلمة.');return;
+ }
+ const button=document.getElementById('renderMp4');
+ const status=document.getElementById('syncStatus');
+ button.disabled=true;button.textContent='جارٍ تجهيز الفيديو...';
+ status.textContent='يتم الآن إنشاء إطارات 1920×1080 وتركيب الصوت. قد تستغرق العملية وقتاً.';
+ const form=new FormData();
+ form.append('audio_file',file);
+ form.append('words_json',JSON.stringify(exportWords));
+ form.append('clip_start',String(s));
+ form.append('clip_end',String(e));
+ if(fontFile.files&&fontFile.files[0])form.append('font_file',fontFile.files[0]);
+ try{
+  const response=await fetch(api+'/render',{method:'POST',body:form});
+  if(!response.ok){
+   let message='فشل تصدير الفيديو';
+   try{const data=await response.json();message=data.detail||message;}catch(_){}
+   throw new Error(message);
+  }
+  const blob=await response.blob();
+  const url=URL.createObjectURL(blob);
+  const link=document.createElement('a');link.href=url;link.download='quran-sync-1920x1080.mp4';
+  document.body.appendChild(link);link.click();link.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),60000);
+  status.textContent='اكتمل إنشاء ملف MP4. تحقق من تشغيله ومزامنة الكلمات قبل اعتماده.';
+ }catch(error){
+  status.textContent='تعذر التصدير: '+error.message;
+ }finally{
+  button.disabled=false;button.textContent='تصدير فيديو MP4 بدقة 1080p';
+ }
 });
 document.getElementById('downloadTiming').addEventListener('click',()=>{
  if(!timedWords.length){alert('لا توجد بيانات توقيت لتنزيلها');return;}
