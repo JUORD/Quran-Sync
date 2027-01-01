@@ -25,6 +25,14 @@ audio{width:100%;margin-top:12px}
 .previewText{font-family:'Lazer Regular',Arial,sans-serif;font-size:clamp(22px,5vw,36px);line-height:1.9;max-width:100%;overflow-wrap:anywhere}
 .word{color:#fff}.allah{color:#f0cf48}
 .small{font-size:12px;color:var(--muted)}
+.timelinePanel{background:#090909;border:1px solid #303030;border-radius:11px;padding:12px;margin-top:12px}
+.timelineTop,.timelineScale{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:#bbb}
+#timelineSeek{width:100%;accent-color:var(--gold);margin:14px 0 4px}
+.timelineTrack{height:48px;position:relative;background:repeating-linear-gradient(90deg,#222 0,#222 1px,transparent 1px,transparent 10%);border:1px solid #383838;border-radius:7px;overflow:hidden;margin-top:8px}
+.timelineWord{position:absolute;top:7px;height:32px;border-radius:5px;background:#426d9b;color:white;font-size:11px;overflow:hidden;white-space:nowrap;padding:3px 5px;min-width:3px}
+.timelineWord.selected{background:#b58b36;outline:2px solid #f5d66b}
+.timelineCursor{position:absolute;top:0;bottom:0;width:2px;background:#fff;z-index:2;pointer-events:none}
+.wordItem{cursor:pointer}.wordItem.selected{border-color:var(--gold);background:#1b1910}
 .segment{padding:10px;border:1px solid #303030;border-radius:9px;margin-top:8px;white-space:pre-wrap}
 .status{font-size:12px;color:var(--gold);margin-top:8px}
 footer{text-align:center;color:#777;font-size:11px;padding:10px 18px 28px}
@@ -61,26 +69,34 @@ footer{text-align:center;color:#777;font-size:11px;padding:10px 18px 28px}
 <div class="status" id="syncStatus">واجهة النسخة الأولية — محرك المزامنة الصوتية قيد التنفيذ.</div>
 </section>
 <section class="card">
-<h2>٤. ضبط توقيت الكلمات</h2>
-<p class="hint">هذه أداة ضبط ومراجعة للكلمات أثناء الاستماع، وليست محرك محاذاة تلقائياً. شغّل المقطع واضغط «تسجيل بداية الكلمة» عند سماع بداية كل كلمة. لا تحتاج إلى كتابة أوقات يدوياً.</p>
-<div class="preview" style="min-height:110px"><div id="activeWord" class="previewText">الكلمة الحالية ستظهر هنا</div></div>
-<label for="alignApi">رابط خادم المحاذاة الصوتية</label>
-<input id="alignApi" type="text" inputmode="url" placeholder="ضع رابط الخادم بعد نشره، مثال: https://your-service.example">
-<p class="hint">المحاذاة الآلية تعمل عبر خادم Python منفصل؛ لن تعمل قبل نشر مجلد backend وتشغيله.</p>
+<h2>٤. محرّر التوقيت اليدوي</h2>
+<p class="hint">اختر كلمة من القائمة. حرّك المؤشر إلى بداية نطقها وثبّت البداية، ثم حرّكه إلى نهاية نطقها وثبّت النهاية. يمكنك اختيار أي كلمة وتعديل توقيتها لاحقاً.</p>
+<div class="preview" style="min-height:105px"><div id="activeWord" class="previewText">اختر كلمة للبدء</div></div>
+<div class="timelinePanel">
+<div class="timelineTop"><strong>المسار الزمني</strong><span id="playheadLabel">00:00.00</span></div>
+<input id="timelineSeek" type="range" min="0" max="1000" value="0" step="1" aria-label="المؤشر الزمني">
+<div class="timelineScale"><span id="scaleStart">00:00</span><span id="scaleMiddle">00:00</span><span id="scaleEnd">00:00</span></div>
+<div id="timelineTrack" class="timelineTrack"></div>
+<div class="actions"><button id="timelinePlay" type="button">تشغيل</button><button id="timelinePause" class="secondary" type="button">إيقاف</button></div>
+<p class="hint">اسحب شريط المؤشر أو اضغط على المسار للانتقال إلى موضع الصوت.</p>
+</div>
 <div class="actions">
-<button id="autoAlign" type="button">محاذاة الكلمات تلقائياً</button>
-<button id="prepareWords" type="button" class="secondary">تحميل الكلمات للمراجعة اليدوية</button>
-<button id="markWord" type="button" class="secondary">تسجيل بداية الكلمة</button>
-<button id="undoWord" type="button" class="secondary">تراجع عن آخر كلمة</button>
+<button id="prepareWords" type="button" class="secondary">تحميل كلمات التقسيمات</button>
+<button id="setWordStart" type="button">تثبيت بداية الكلمة</button>
+<button id="setWordEnd" type="button">تثبيت نهاية الكلمة</button>
+<button id="undoWord" type="button" class="secondary">تراجع عن آخر تعديل</button>
 </div>
 <p id="wordProgress" class="status">لم يتم تجهيز الكلمات بعد.</p>
 <div id="wordList"></div>
+<label for="alignApi">رابط خادم تصدير الفيديو</label>
+<input id="alignApi" type="text" inputmode="url" placeholder="رابط خادم Quran Sync بعد نشره">
+<p class="hint">لا نحتاج إلى نموذج ذكاء اصطناعي للمحاذاة. الخادم مطلوب فقط لتصدير ملف MP4.</p>
 <div class="actions">
 <button id="previewSync" type="button">معاينة التزامن</button>
 <button id="renderMp4" type="button">تصدير فيديو MP4 بدقة 1080p</button>
 <button id="downloadTiming" type="button" class="secondary">تنزيل بيانات التوقيت</button>
 </div>
-<p class="small">يُنتج الفيديو بخلفية سوداء وكلمة واحدة في كل لحظة، مع صوت الجزء المحدد. يلزم أن يكون خادم المحاذاة منشوراً لتصدير الفيديو.</p>
+<p class="small">خلفية سوداء، كلمة واحدة في كل لحظة، مع تأثير الظهور والاختفاء التدريجي.</p>
 </section>
 <section class="card">
 <h2>٥. إعدادات الفيديو</h2>
@@ -118,7 +134,7 @@ fontFile.addEventListener('change',()=>{
  font.load().then(loaded=>{document.fonts.add(loaded);document.getElementById('fontStatus').textContent='تم تحميل الخط للمعاينة.';})
  .catch(()=>{document.getElementById('fontStatus').textContent='تعذر قراءة ملف الخط. جرّب ملف TTF أو OTF صالحاً.';});
 });
-let timedWords=[],wordCursor=0,previewTimer=null;
+let timedWords=[],selectedWordIndex=0,previewTimer=null;
 fileInput.addEventListener('change',()=>{
  const file=fileInput.files&&fileInput.files[0];if(!file)return;
  if(objectUrl)URL.revokeObjectURL(objectUrl);
@@ -148,92 +164,66 @@ function getSegmentWords(){
 function renderWordList(){
  const root=document.getElementById('wordList');root.replaceChildren();
  timedWords.forEach((w,i)=>{
-  const el=document.createElement('div');el.className='segment';
-  const title=document.createElement('div');
-  title.textContent=(i+1)+'. '+w.text;
-  el.appendChild(title);
-  const fields=document.createElement('div');fields.className='grid';
-  [['البداية',w.start,'start'],['النهاية',w.end,'end']].forEach(([label,value,key])=>{
-   const wrap=document.createElement('label');wrap.textContent=label;
-   const input=document.createElement('input');input.type='number';input.min='0';input.step='0.01';
-   input.value=value===null||value===undefined?'':String(value);
-   input.placeholder='بالثواني';input.setAttribute('aria-label',label+' '+w.text);
-   input.addEventListener('change',()=>{
-    const n=input.value.trim()===''?null:Number(input.value);
-    if(n!==null&&!Number.isFinite(n)){input.value='';return;}
-    w[key]=n;
-    if(key==='start')renderWordListProgressOnly();
-   });
-   wrap.appendChild(input);fields.appendChild(wrap);
-  });
-  el.appendChild(fields);root.appendChild(el);
+  const el=document.createElement('div');el.className='segment wordItem'+(i===selectedWordIndex?' selected':'');
+  el.addEventListener('click',()=>selectWord(i));
+  const title=document.createElement('div');title.textContent=(i+1)+'. '+w.text+(i===selectedWordIndex?' — محددة':'');el.appendChild(title);
+  const details=document.createElement('div');details.className='small';
+  details.textContent='البداية: '+(w.start===null?'—':formatTime(w.start))+' | النهاية: '+(w.end===null?'—':formatTime(w.end));
+  el.appendChild(details);root.appendChild(el);
  });
- renderWordListProgressOnly();
+ renderWordListProgressOnly();renderTimeline();
 }
 function renderWordListProgressOnly(){
  document.getElementById('wordProgress').textContent='تم ضبط بداية '+timedWords.filter(w=>w.start!==null).length+' من '+timedWords.length+' كلمة. يمكنك تصحيح البداية والنهاية لكل كلمة.';
 }
-document.getElementById('autoAlign').addEventListener('click',async()=>{
- const file=fileInput.files&&fileInput.files[0];
- const api=document.getElementById('alignApi').value.trim().replace(/\\/$/,'');
- const lines=document.getElementById('textInput').value.split(/\n+/).map(x=>x.trim()).filter(Boolean);
- const s=Math.max(0,Number(startInput.value)||0),e=Number(endInput.value);
- if(!file){alert('ارفع ملف التلاوة أولاً');return;}
- if(!api){alert('ضع رابط خادم المحاذاة بعد نشره أولاً.');return;}
- if(!lines.length){alert('أدخل تقسيمات النص أولاً.');return;}
- if(!(e>s)){alert('تحقق من بداية المقطع ونهايته.');return;}
- const status=document.getElementById('syncStatus');
- status.textContent='جارٍ إرسال الصوت والنص إلى محرك المحاذاة...';
- const form=new FormData();
- form.append('audio_file',file);
- form.append('segments_json',JSON.stringify(lines));
- form.append('clip_start',String(s));
- form.append('clip_end',String(e));
- try{
-  const response=await fetch(api+'/align',{method:'POST',body:form});
-  const data=await response.json();
-  if(!response.ok)throw new Error(data.detail||'تعذر إكمال المحاذاة');
-  timedWords=[];
-  data.segments.forEach(group=>group.words.forEach(word=>timedWords.push({
-   text:word.text,segmentIndex:group.segment_index,
-   start:Math.max(0,word.start-s),end:Math.max(0,word.end-s),
-   confidence:word.confidence??null
-  })));
-  wordCursor=timedWords.length;
-  renderWordList();
-  document.getElementById('activeWord').textContent='اكتملت المحاذاة — راجع الكلمات والتوقيتات';
-  status.textContent='اكتملت المحاذاة الآلية. '+data.warning;
- }catch(error){
-  status.textContent='فشلت المحاذاة: '+error.message;
- }
-});
 document.getElementById('prepareWords').addEventListener('click',()=>{
  const groups=getSegmentWords();timedWords=[];
  groups.forEach(g=>g.words.forEach((word,index)=>timedWords.push({text:word,segmentIndex:g.segmentIndex,start:null,end:null})));
- wordCursor=0;renderWordList();
+ selectedWordIndex=0;renderWordList();
  showWord(document.getElementById('activeWord'),timedWords[0]?.text||'لا توجد كلمات');
 });
-document.getElementById('markWord').addEventListener('click',()=>{
- if(!audio.src){alert('ارفع ملف التلاوة أولاً');return;}
- if(!timedWords.length){alert('اضغط «تحميل كلمات التقسيمات» أولاً');return;}
- if(wordCursor>=timedWords.length){alert('تم تسجيل جميع الكلمات.');return;}
- const offset=Math.max(0,Number(startInput.value)||0);
- const t=Math.max(0,audio.currentTime-offset);
- if(wordCursor>0)timedWords[wordCursor-1].end=t;
- timedWords[wordCursor].start=t;
- wordCursor++;
- showWord(document.getElementById('activeWord'),timedWords[wordCursor]?.text||'اكتمل تسجيل الكلمات');
- renderWordList();
+
+document.getElementById('setWordStart').addEventListener('click',()=>{
+ if(!timedWords.length){alert('حمّل الكلمات أولاً.');return;}
+ const t=getPlayheadTime(),w=timedWords[selectedWordIndex];
+ w.start=t;if(w.end!==null&&w.end<=t)w.end=null;
+ renderWordList();selectWord(selectedWordIndex);
+});
+document.getElementById('setWordEnd').addEventListener('click',()=>{
+ if(!timedWords.length){alert('حمّل الكلمات أولاً.');return;}
+ const t=getPlayheadTime(),w=timedWords[selectedWordIndex];
+ if(w.start===null){alert('ثبّت بداية هذه الكلمة أولاً.');return;}
+ if(t<=w.start){alert('النهاية يجب أن تكون بعد البداية.');return;}
+ w.end=t;renderWordList();selectWord(selectedWordIndex);
 });
 document.getElementById('undoWord').addEventListener('click',()=>{
- if(wordCursor===0)return;
- wordCursor--;timedWords[wordCursor].start=null;timedWords[wordCursor].end=null;
- if(wordCursor>0)timedWords[wordCursor-1].end=null;
- showWord(document.getElementById('activeWord'),timedWords[wordCursor].text);
- renderWordList();
+ if(!timedWords.length)return;
+ const w=timedWords[selectedWordIndex];
+ if(w.end!==null)w.end=null;else w.start=null;
+ renderWordList();selectWord(selectedWordIndex);
 });
+
+function getClipDuration(){return Math.max(0,Number(endInput.value)-Math.max(0,Number(startInput.value)||0));}
+function getPlayheadTime(){return Math.max(0,audio.currentTime-Math.max(0,Number(startInput.value)||0));}
+function formatTime(t){t=Math.max(0,t||0);return String(Math.floor(t/60)).padStart(2,'0')+':'+(t%60).toFixed(2).padStart(5,'0');}
+function selectWord(i){if(!timedWords.length)return;selectedWordIndex=Math.max(0,Math.min(i,timedWords.length-1));showWord(document.getElementById('activeWord'),timedWords[selectedWordIndex].text);renderWordList();}
+function renderTimeline(){
+ const d=getClipDuration(),track=document.getElementById('timelineTrack'),seek=document.getElementById('timelineSeek');if(!track||!seek)return;
+ const t=getPlayheadTime();seek.value=d?Math.round(t/d*1000):0;
+ document.getElementById('playheadLabel').textContent=formatTime(t);
+ document.getElementById('scaleStart').textContent='00:00';document.getElementById('scaleMiddle').textContent=formatTime(d/2);document.getElementById('scaleEnd').textContent=formatTime(d);
+ track.replaceChildren();
+ timedWords.forEach((w,i)=>{if(w.start===null||w.end===null||!d)return;const bar=document.createElement('div');bar.className='timelineWord'+(i===selectedWordIndex?' selected':'');bar.style.left=(w.start/d*100)+'%';bar.style.width=Math.max(.6,(w.end-w.start)/d*100)+'%';bar.textContent=w.text;bar.addEventListener('click',ev=>{ev.stopPropagation();selectWord(i);setPlayhead(w.start);});track.appendChild(bar);});
+ const cursor=document.createElement('div');cursor.className='timelineCursor';cursor.style.left=(d?t/d*100:0)+'%';track.appendChild(cursor);
+}
+function setPlayhead(t){const s=Math.max(0,Number(startInput.value)||0);audio.currentTime=s+Math.max(0,Math.min(getClipDuration(),t));renderTimeline();}
+document.getElementById('timelineSeek').addEventListener('input',e=>setPlayhead(Number(e.target.value)/1000*getClipDuration()));
+document.getElementById('timelineTrack').addEventListener('click',e=>{const r=e.currentTarget.getBoundingClientRect();setPlayhead((e.clientX-r.left)/r.width*getClipDuration());});
+document.getElementById('timelinePlay').addEventListener('click',()=>{if(!audio.src){alert('ارفع ملف التلاوة أولاً');return;}const s=Math.max(0,Number(startInput.value)||0),e=Number(endInput.value);if(audio.currentTime<s||audio.currentTime>=e)audio.currentTime=s;audio.play();});
+document.getElementById('timelinePause').addEventListener('click',()=>audio.pause());
+audio.addEventListener('timeupdate',renderTimeline);audio.addEventListener('loadedmetadata',renderTimeline);
 document.getElementById('previewSync').addEventListener('click',()=>{
- if(!timedWords.length||timedWords.some(w=>w.start===null)){alert('سجّل بداية كل الكلمات أولاً.');return;}
+ if(!timedWords.length||timedWords.some(w=>w.start===null||w.end===null)){alert('ثبّت بداية ونهاية كل الكلمات أولاً.');return;}
  if(!audio.src){alert('ارفع ملف التلاوة أولاً');return;}
  clearInterval(previewTimer);
  const offset=Math.max(0,Number(startInput.value)||0);
@@ -257,7 +247,7 @@ document.getElementById('renderMp4').addEventListener('click',async()=>{
  const s=Math.max(0,Number(startInput.value)||0),e=Number(endInput.value);
  if(!file){alert('ارفع ملف التلاوة أولاً');return;}
  if(!api){alert('ضع رابط خادم المحاذاة المنشور أولاً.');return;}
- if(!timedWords.length||timedWords.some(w=>w.start===null)){alert('جهّز الكلمات وسجّل توقيتها أو نفّذ المحاذاة الآلية أولاً.');return;}
+ if(!timedWords.length||timedWords.some(w=>w.start===null||w.end===null)){alert('ثبّت بداية ونهاية كل الكلمات أولاً.');return;}
  if(!(e>s)){alert('تحقق من بداية المقطع ونهايته.');return;}
  const duration=e-s;
  const exportWords=timedWords.map((w,i)=>({
