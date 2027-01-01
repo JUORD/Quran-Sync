@@ -46,10 +46,7 @@ footer{text-align:center;color:#777;font-size:11px;padding:10px 18px 28px}
 <h2>١. ملف التلاوة</h2>
 <label for="audioFile">ارفع التسجيل الكامل</label>
 <input id="audioFile" type="file" accept="audio/*">
-<div class="grid">
-<div><label for="start">بداية المقطع (ثانية)</label><input id="start" type="number" min="0" step="0.01" value="7"></div>
-<div><label for="end">نهاية المقطع (ثانية)</label><input id="end" type="number" min="0" step="0.01" value="188"></div>
-</div>
+<div><label for="start">بداية المقطع (ثانية)</label><input id="start" type="number" min="0" step="0.1" value="7"></div>
 <audio id="audio" controls></audio>
 <div class="actions"><button id="playRange" type="button">تشغيل الجزء المحدد</button><button id="stopRange" class="secondary" type="button">إيقاف</button></div>
 <p class="hint">التوقيت هنا لاستخراج جزء من التسجيل فقط، وليس لتوقيت تقسيمات النص.</p>
@@ -77,8 +74,8 @@ footer{text-align:center;color:#777;font-size:11px;padding:10px 18px 28px}
 <input id="timelineSeek" type="range" min="0" max="1000" value="0" step="1" aria-label="المؤشر الزمني">
 <div class="timelineScale"><span id="scaleStart">00:00</span><span id="scaleMiddle">00:00</span><span id="scaleEnd">00:00</span></div>
 <div id="timelineTrack" class="timelineTrack"></div>
-<div class="actions"><button id="timelinePlay" type="button">تشغيل</button><button id="timelinePause" class="secondary" type="button">إيقاف</button><button id="zoomOut" class="secondary" type="button">− تصغير</button><button id="zoomIn" class="secondary" type="button">+ تكبير</button></div>
-<p class="hint">حرّك المؤشر إلى موضع بداية الكلمة ثم اضغط زر التسجيل الكبير. تظهر العلامات على المسار الزمني بالترتيب.</p>
+<div class="actions"><button id="timelinePlay" type="button">تشغيل</button><button id="timelinePause" class="secondary" type="button">إيقاف</button></div>
+<p class="hint">يتحرك المسار تلقائياً مع الصوت مثل Alight Motion. اضغط زر تسجيل البداية عند بداية كل كلمة؛ دقة التوقيت 0.1 ثانية.</p>
 </div>
 <div class="actions">
 <button id="prepareWords" type="button" class="secondary">تجهيز الكلمات من النص</button>
@@ -111,7 +108,7 @@ footer{text-align:center;color:#777;font-size:11px;padding:10px 18px 28px}
 const fileInput=document.getElementById('audioFile');
 const audio=document.getElementById('audio');
 const startInput=document.getElementById('start');
-const endInput=document.getElementById('end');
+
 const preview=document.getElementById('previewText');
 const fontFile=document.getElementById('fontFile');
 let objectUrl=null,rangeTimer=null,loadedFontUrl=null;
@@ -133,16 +130,16 @@ fontFile.addEventListener('change',()=>{
  font.load().then(loaded=>{document.fonts.add(loaded);document.getElementById('fontStatus').textContent='تم تحميل الخط للمعاينة.';})
  .catch(()=>{document.getElementById('fontStatus').textContent='تعذر قراءة ملف الخط. جرّب ملف TTF أو OTF صالحاً.';});
 });
-let timedWords=[],selectedWordIndex=0,previewTimer=null,timelineZoom=1,viewStart=0;
+let timedWords=[],selectedWordIndex=0,previewTimer=null,viewStart=0,timelineFollowTimer=null;
 fileInput.addEventListener('change',()=>{
  const file=fileInput.files&&fileInput.files[0];if(!file)return;
  if(objectUrl)URL.revokeObjectURL(objectUrl);
  objectUrl=URL.createObjectURL(file);audio.src=objectUrl;
- audio.onloadedmetadata=()=>{endInput.value=Math.floor(audio.duration*100)/100;};
+ audio.onloadedmetadata=()=>{renderTimeline();};
 });
 document.getElementById('playRange').addEventListener('click',()=>{
  if(!audio.src){alert('ارفع ملف التلاوة أولاً');return;}
- const s=Math.max(0,Number(startInput.value)||0),e=Number(endInput.value);
+ const s=Math.max(0,Number(startInput.value)||0),e=Number(audio.duration)||0;
  if(!(e>s)){alert('يجب أن يكون وقت النهاية أكبر من البداية');return;}
  audio.currentTime=s;audio.play();
  clearInterval(rangeTimer);
@@ -176,7 +173,7 @@ function renderWordList(){
   const el=document.createElement('div');el.className='segment wordItem'+(w.start!==null?' selected':'');
   const title=document.createElement('div');title.textContent=(i+1)+'. '+w.text;el.appendChild(title);
   const details=document.createElement('div');details.className='small';
-  details.textContent='بداية الظهور: '+(w.start===null?'بانتظار التسجيل':formatTime(w.start));
+  details.textContent='بداية الظهور (0.1 ثانية): '+(w.start===null?'بانتظار التسجيل':formatTime(w.start));
   el.appendChild(details);root.appendChild(el);
  });
  renderWordListProgressOnly();renderTimeline();
@@ -197,7 +194,7 @@ document.getElementById('recordWordStart').addEventListener('click',()=>{
  if(!timedWords.length){alert('جهّز الكلمات أولاً.');return;}
  const index=getRecordedCount();
  if(index>=timedWords.length){alert('تم تسجيل توقيت كل الكلمات.');return;}
- const t=getPlayheadTime();
+ const t=quantizeTime(getPlayheadTime());
  if(index>0&&t<=timedWords[index-1].start){alert('يجب أن يكون توقيت الكلمة الجديدة بعد توقيت الكلمة السابقة.');return;}
  timedWords[index].start=t;
  selectedWordIndex=index;
@@ -212,15 +209,18 @@ document.getElementById('undoWord').addEventListener('click',()=>{
  renderWordList();
 });
 
-function getClipDuration(){return Math.max(0,Number(endInput.value)-Math.max(0,Number(startInput.value)||0));}
+function getClipDuration(){return Math.max(0,(Number(audio.duration)||0)-Math.max(0,Number(startInput.value)||0));}
 function getPlayheadTime(){return Math.min(getClipDuration(),Math.max(0,audio.currentTime-Math.max(0,Number(startInput.value)||0)));}
-function formatTime(t){t=Math.max(0,t||0);return String(Math.floor(t/60)).padStart(2,'0')+':'+(t%60).toFixed(2).padStart(5,'0');}
+function formatTime(t){t=Math.max(0,t||0);return String(Math.floor(t/60)).padStart(2,'0')+':'+(t%60).toFixed(1).padStart(4,'0');}
 function selectWord(i){if(!timedWords.length)return;selectedWordIndex=Math.max(0,Math.min(i,timedWords.length-1));showWord(document.getElementById('activeWord'),timedWords[selectedWordIndex].text);renderWordList();}
-function getViewDuration(){return getClipDuration()/timelineZoom;}
+function getViewDuration(){return Math.min(12,Math.max(0.1,getClipDuration()));}
 function clampViewStart(value){return Math.max(0,Math.min(Math.max(0,getClipDuration()-getViewDuration()),value));}
 function renderTimeline(){
  const d=getClipDuration(),track=document.getElementById('timelineTrack'),seek=document.getElementById('timelineSeek');if(!track||!seek)return;
- const t=getPlayheadTime(),vd=getViewDuration(),ve=Math.min(d,viewStart+vd);
+ const t=getPlayheadTime(),vd=getViewDuration();
+ if(audio&&!audio.paused&&t>viewStart+vd*0.65)viewStart=clampViewStart(t-vd*0.65);
+ if(t<viewStart)viewStart=clampViewStart(t-vd*0.15);
+ const ve=Math.min(d,viewStart+vd);
  seek.value=vd?Math.round(Math.max(0,Math.min(1,(t-viewStart)/vd))*1000):0;
  document.getElementById('playheadLabel').textContent=formatTime(t);
  document.getElementById('scaleStart').textContent=formatTime(viewStart);document.getElementById('scaleMiddle').textContent=formatTime(viewStart+vd/2);document.getElementById('scaleEnd').textContent=formatTime(ve);
@@ -233,16 +233,19 @@ function renderTimeline(){
   bar.className='timelineWord'+(i===selectedWordIndex?' selected':'');bar.style.left=((left-viewStart)/vd*100)+'%';bar.style.width=Math.max(.6,(right-left)/vd*100)+'%';bar.textContent=w.text;
   track.appendChild(bar);
  });
- const cursor=document.createElement('div');cursor.className='timelineCursor';cursor.style.left=(vd?Math.max(0,Math.min(100,(t-viewStart)/vd*100)):0)+'%';track.appendChild(cursor);
+ const cursor=document.createElement('div');cursor.className='timelineCursor';cursor.style.left='65%';track.appendChild(cursor);
 }
-function setPlayhead(t){const s=Math.max(0,Number(startInput.value)||0);audio.currentTime=s+Math.max(0,Math.min(getClipDuration(),t));renderTimeline();}
+function quantizeTime(t){return Math.round(Math.max(0,t)*10)/10;}
+function setPlayhead(t){const s=Math.max(0,Number(startInput.value)||0);audio.currentTime=s+Math.max(0,Math.min(getClipDuration(),quantizeTime(t)));renderTimeline();}
 document.getElementById('timelineSeek').addEventListener('input',e=>setPlayhead(viewStart+Number(e.target.value)/1000*getViewDuration()));
 document.getElementById('timelineTrack').addEventListener('click',e=>{const r=e.currentTarget.getBoundingClientRect();setPlayhead(viewStart+(e.clientX-r.left)/r.width*getViewDuration());});
-document.getElementById('zoomIn').addEventListener('click',()=>{const t=getPlayheadTime();timelineZoom=Math.min(32,timelineZoom*2);viewStart=clampViewStart(t-getViewDuration()/2);renderTimeline();});
-document.getElementById('zoomOut').addEventListener('click',()=>{const t=getPlayheadTime();timelineZoom=Math.max(1,timelineZoom/2);viewStart=clampViewStart(t-getViewDuration()/2);renderTimeline();});
-document.getElementById('timelinePlay').addEventListener('click',()=>{if(!audio.src){alert('ارفع ملف التلاوة أولاً');return;}const s=Math.max(0,Number(startInput.value)||0),e=Number(endInput.value);if(audio.currentTime<s||audio.currentTime>=e)audio.currentTime=s;audio.play();});
+
+document.getElementById('timelinePlay').addEventListener('click',()=>{if(!audio.src){alert('ارفع ملف التلاوة أولاً');return;}const s=Math.max(0,Number(startInput.value)||0),e=Number(audio.duration)||0;if(audio.currentTime<s||audio.currentTime>=e)audio.currentTime=s;audio.play();});
 document.getElementById('timelinePause').addEventListener('click',()=>audio.pause());
 audio.addEventListener('timeupdate',renderTimeline);audio.addEventListener('loadedmetadata',renderTimeline);
+audio.addEventListener('play',()=>{clearInterval(timelineFollowTimer);timelineFollowTimer=setInterval(renderTimeline,100);});
+audio.addEventListener('pause',()=>{clearInterval(timelineFollowTimer);renderTimeline();});
+audio.addEventListener('ended',()=>clearInterval(timelineFollowTimer));
 document.getElementById('previewSync').addEventListener('click',()=>{
  const validation=validateTimingCount();
  if(!validation.ok){alert(validation.message);return;}
@@ -258,7 +261,7 @@ document.getElementById('previewSync').addEventListener('click',()=>{
    if(t>=timedWords[i].start&&t<wordEnd){current=timedWords[i];break;}
   }
   showWord(document.getElementById('previewText'),current?current.text:'');
-  if(audio.paused||audio.ended||audio.currentTime>=Number(endInput.value)){
+  if(audio.paused||audio.ended||audio.currentTime>=(Number(audio.duration)||0)){
    clearInterval(previewTimer);audio.pause();
   }
  },40);
@@ -268,7 +271,7 @@ document.getElementById('renderMp4').addEventListener('click',async()=>{
  const file=fileInput.files&&fileInput.files[0];
  const statusMessage=message=>{document.getElementById('syncStatus').textContent=message;};
  const api=document.getElementById('alignApi').value.trim().replace(/\/$/,'');
- const s=Math.max(0,Number(startInput.value)||0),e=Number(endInput.value);
+ const s=Math.max(0,Number(startInput.value)||0),e=Number(audio.duration)||0;
  if(!file){alert('ارفع ملف التلاوة أولاً');return;}
  if(!api){alert('ضع رابط خادم تصدير الفيديو بعد نشره.');return;}
  const validation=validateTimingCount();
@@ -314,7 +317,7 @@ document.getElementById('renderMp4').addEventListener('click',async()=>{
 });
 document.getElementById('downloadTiming').addEventListener('click',()=>{
  if(!timedWords.length){alert('لا توجد بيانات توقيت لتنزيلها');return;}
- const blob=new Blob([JSON.stringify({start:Number(startInput.value)||0,end:Number(endInput.value)||0,words:timedWords},null,2)],{type:'application/json'});
+ const blob=new Blob([JSON.stringify({start:Number(startInput.value)||0,end:Number(audio.duration)||0,words:timedWords},null,2)],{type:'application/json'});
  const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='quran-sync-timings.json';a.click();URL.revokeObjectURL(url);
 });
 </script>
