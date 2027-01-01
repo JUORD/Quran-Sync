@@ -204,7 +204,7 @@ def load_render_font(font_path, size):
     raise RuntimeError("No Arabic-capable fallback font found; upload a TTF/OTF font.")
 
 
-def make_word_frame(text, font_path, output_path):
+def make_word_frame(text, font_path, output_path, opacity=1.0):
     image = Image.new("RGB", (1920, 1080), (0, 0, 0))
     draw = ImageDraw.Draw(image)
     normalized = normalize_arabic_token(text)
@@ -220,7 +220,9 @@ def make_word_frame(text, font_path, output_path):
 
     x = (1920 - (box[2] - box[0])) / 2 - box[0]
     y = (1080 - (box[3] - box[1])) / 2 - box[1]
-    draw.text((x, y), text, font=font, fill=color, direction="rtl", language="ar")
+    alpha = max(0.0, min(1.0, float(opacity)))
+    blended = tuple(round(channel * alpha) for channel in color)
+    draw.text((x, y), text, font=font, fill=blended, direction="rtl", language="ar")
     image.save(output_path, format="PNG")
 
 
@@ -303,9 +305,35 @@ async def render_mp4(
                 add_frame(black_path, item["start"] - cursor)
                 start = item["start"]
             if end > start:
-                word_path = os.path.join(temp_dir, f"word_{image_number:05d}.png")
-                make_word_frame(item["text"], font_path, word_path)
-                add_frame(word_path, end - start)
+                word_duration = end - start
+                fade_seconds = 0.3
+                frame_step = 1.0 / 30.0
+                if word_duration < fade_seconds * 2:
+                    frame_count = max(1, int(np.ceil(word_duration / frame_step)))
+                    frame_durations = [word_duration / frame_count] * frame_count
+                    for frame_index, frame_duration in enumerate(frame_durations):
+                        elapsed = (frame_index + 0.5) * frame_duration
+                        opacity = min(1.0, elapsed / fade_seconds, (word_duration - elapsed) / fade_seconds)
+                        word_path = os.path.join(temp_dir, f"word_{image_number:05d}.png")
+                        make_word_frame(item["text"], font_path, word_path, opacity)
+                        add_frame(word_path, frame_duration)
+                else:
+                    fade_frames = max(1, int(round(fade_seconds / frame_step)))
+                    for frame_index in range(fade_frames):
+                        opacity = (frame_index + 1) / fade_frames
+                        word_path = os.path.join(temp_dir, f"word_{image_number:05d}.png")
+                        make_word_frame(item["text"], font_path, word_path, opacity)
+                        add_frame(word_path, frame_step)
+                    hold_duration = word_duration - 2 * fade_seconds
+                    if hold_duration > 0.01:
+                        word_path = os.path.join(temp_dir, f"word_{image_number:05d}.png")
+                        make_word_frame(item["text"], font_path, word_path, 1.0)
+                        add_frame(word_path, hold_duration)
+                    for frame_index in range(fade_frames - 1, -1, -1):
+                        opacity = frame_index / fade_frames
+                        word_path = os.path.join(temp_dir, f"word_{image_number:05d}.png")
+                        make_word_frame(item["text"], font_path, word_path, opacity)
+                        add_frame(word_path, frame_step)
                 cursor = end
         if cursor < duration:
             add_frame(black_path, duration - cursor)
