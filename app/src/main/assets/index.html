@@ -361,7 +361,7 @@ function rulerRender(){
  rulerWords.replaceChildren();
  timedWords.forEach((w,i)=>{if(w.start===null)return;const next=timedWords[i+1],finish=next&&next.start!==null?next.start:duration;const left=w.start*RULER_PPS-rulerOffset+center,right=finish*RULER_PPS-rulerOffset+center;if(right<0||left>width)return;const bar=document.createElement('div');bar.className='rulerWord';bar.style.left=Math.max(0,left)+'px';bar.style.width=Math.max(3,Math.min(width,right)-Math.max(0,left))+'px';bar.textContent=w.text;rulerWords.appendChild(bar);});
 }
-function rulerSeekFromDrag(dx){const next=Math.max(0,Math.min(getClipDuration(),(rulerOffset-dx)/RULER_PPS));setPlayhead(next);rulerOffset=next*RULER_PPS;rulerRender();}
+function rulerSeekFromDrag(dx){const next=Math.max(0,Math.min(getClipDuration(),(rulerOffset+dx)/RULER_PPS));setPlayhead(next);rulerOffset=next*RULER_PPS;rulerRender();}
 rulerViewport.addEventListener('pointerdown',e=>{rulerDragging=true;rulerLastX=e.clientX;rulerViewport.setPointerCapture(e.pointerId);});
 rulerViewport.addEventListener('pointermove',e=>{if(!rulerDragging)return;const dx=e.clientX-rulerLastX;rulerLastX=e.clientX;rulerSeekFromDrag(dx);});
 function rulerStopDrag(){rulerDragging=false;rulerRender();}rulerViewport.addEventListener('pointerup',rulerStopDrag);rulerViewport.addEventListener('pointercancel',rulerStopDrag);
