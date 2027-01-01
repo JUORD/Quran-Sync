@@ -148,10 +148,29 @@ function renderWordList(){
  const root=document.getElementById('wordList');root.replaceChildren();
  timedWords.forEach((w,i)=>{
   const el=document.createElement('div');el.className='segment';
-  el.textContent=(i+1)+'. '+w.text+' — '+(w.start===null?'لم يُسجّل':w.start.toFixed(2)+' ثانية');
-  root.appendChild(el);
+  const title=document.createElement('div');
+  title.textContent=(i+1)+'. '+w.text;
+  el.appendChild(title);
+  const fields=document.createElement('div');fields.className='grid';
+  [['البداية',w.start,'start'],['النهاية',w.end,'end']].forEach(([label,value,key])=>{
+   const wrap=document.createElement('label');wrap.textContent=label;
+   const input=document.createElement('input');input.type='number';input.min='0';input.step='0.01';
+   input.value=value===null||value===undefined?'':String(value);
+   input.placeholder='بالثواني';input.setAttribute('aria-label',label+' '+w.text);
+   input.addEventListener('change',()=>{
+    const n=input.value.trim()===''?null:Number(input.value);
+    if(n!==null&&!Number.isFinite(n)){input.value='';return;}
+    w[key]=n;
+    if(key==='start')renderWordListProgressOnly();
+   });
+   wrap.appendChild(input);fields.appendChild(wrap);
+  });
+  el.appendChild(fields);root.appendChild(el);
  });
- document.getElementById('wordProgress').textContent='تم تسجيل '+timedWords.filter(w=>w.start!==null).length+' من '+timedWords.length+' كلمة.';
+ renderWordListProgressOnly();
+}
+function renderWordListProgressOnly(){
+ document.getElementById('wordProgress').textContent='تم ضبط بداية '+timedWords.filter(w=>w.start!==null).length+' من '+timedWords.length+' كلمة. يمكنك تصحيح البداية والنهاية لكل كلمة.';
 }
 document.getElementById('autoAlign').addEventListener('click',async()=>{
  const file=fileInput.files&&fileInput.files[0];
