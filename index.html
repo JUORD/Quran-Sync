@@ -77,7 +77,7 @@ footer{text-align:center;color:#777;font-size:11px;padding:10px 18px 28px}
 <input id="timelineSeek" type="range" min="0" max="1000" value="0" step="1" aria-label="المؤشر الزمني">
 <div class="timelineScale"><span id="scaleStart">00:00</span><span id="scaleMiddle">00:00</span><span id="scaleEnd">00:00</span></div>
 <div id="timelineTrack" class="timelineTrack"></div>
-<div class="actions"><button id="timelinePlay" type="button">تشغيل</button><button id="timelinePause" class="secondary" type="button">إيقاف</button></div>
+<div class="actions"><button id="timelinePlay" type="button">تشغيل</button><button id="timelinePause" class="secondary" type="button">إيقاف</button><button id="zoomOut" class="secondary" type="button">− تصغير</button><button id="zoomIn" class="secondary" type="button">+ تكبير</button></div>
 <p class="hint">اسحب شريط المؤشر أو اضغط على المسار للانتقال إلى موضع الصوت.</p>
 </div>
 <div class="actions">
@@ -134,7 +134,7 @@ fontFile.addEventListener('change',()=>{
  font.load().then(loaded=>{document.fonts.add(loaded);document.getElementById('fontStatus').textContent='تم تحميل الخط للمعاينة.';})
  .catch(()=>{document.getElementById('fontStatus').textContent='تعذر قراءة ملف الخط. جرّب ملف TTF أو OTF صالحاً.';});
 });
-let timedWords=[],selectedWordIndex=0,previewTimer=null;
+let timedWords=[],selectedWordIndex=0,previewTimer=null,timelineZoom=1,viewStart=0;
 fileInput.addEventListener('change',()=>{
  const file=fileInput.files&&fileInput.files[0];if(!file)return;
  if(objectUrl)URL.revokeObjectURL(objectUrl);
@@ -207,18 +207,28 @@ function getClipDuration(){return Math.max(0,Number(endInput.value)-Math.max(0,N
 function getPlayheadTime(){return Math.min(getClipDuration(),Math.max(0,audio.currentTime-Math.max(0,Number(startInput.value)||0)));}
 function formatTime(t){t=Math.max(0,t||0);return String(Math.floor(t/60)).padStart(2,'0')+':'+(t%60).toFixed(2).padStart(5,'0');}
 function selectWord(i){if(!timedWords.length)return;selectedWordIndex=Math.max(0,Math.min(i,timedWords.length-1));showWord(document.getElementById('activeWord'),timedWords[selectedWordIndex].text);renderWordList();}
+function getViewDuration(){return getClipDuration()/timelineZoom;}
+function clampViewStart(value){return Math.max(0,Math.min(Math.max(0,getClipDuration()-getViewDuration()),value));}
 function renderTimeline(){
  const d=getClipDuration(),track=document.getElementById('timelineTrack'),seek=document.getElementById('timelineSeek');if(!track||!seek)return;
- const t=getPlayheadTime();seek.value=d?Math.round(t/d*1000):0;
+ const t=getPlayheadTime(),vd=getViewDuration(),ve=Math.min(d,viewStart+vd);
+ seek.value=vd?Math.round(Math.max(0,Math.min(1,(t-viewStart)/vd))*1000):0;
  document.getElementById('playheadLabel').textContent=formatTime(t);
- document.getElementById('scaleStart').textContent='00:00';document.getElementById('scaleMiddle').textContent=formatTime(d/2);document.getElementById('scaleEnd').textContent=formatTime(d);
+ document.getElementById('scaleStart').textContent=formatTime(viewStart);document.getElementById('scaleMiddle').textContent=formatTime(viewStart+vd/2);document.getElementById('scaleEnd').textContent=formatTime(ve);
  track.replaceChildren();
- timedWords.forEach((w,i)=>{if(w.start===null||w.end===null||!d)return;const bar=document.createElement('div');bar.className='timelineWord'+(i===selectedWordIndex?' selected':'');bar.style.left=(w.start/d*100)+'%';bar.style.width=Math.max(.6,(w.end-w.start)/d*100)+'%';bar.textContent=w.text;bar.addEventListener('click',ev=>{ev.stopPropagation();selectWord(i);setPlayhead(w.start);});track.appendChild(bar);});
- const cursor=document.createElement('div');cursor.className='timelineCursor';cursor.style.left=(d?t/d*100:0)+'%';track.appendChild(cursor);
+ timedWords.forEach((w,i)=>{
+  if(w.start===null||w.end===null||!d||w.end<=viewStart||w.start>=ve)return;
+  const left=Math.max(w.start,viewStart),right=Math.min(w.end,ve),bar=document.createElement('div');
+  bar.className='timelineWord'+(i===selectedWordIndex?' selected':'');bar.style.left=((left-viewStart)/vd*100)+'%';bar.style.width=Math.max(.6,(right-left)/vd*100)+'%';bar.textContent=w.text;
+  bar.addEventListener('click',ev=>{ev.stopPropagation();selectWord(i);setPlayhead(w.start);});track.appendChild(bar);
+ });
+ const cursor=document.createElement('div');cursor.className='timelineCursor';cursor.style.left=(vd?Math.max(0,Math.min(100,(t-viewStart)/vd*100)):0)+'%';track.appendChild(cursor);
 }
 function setPlayhead(t){const s=Math.max(0,Number(startInput.value)||0);audio.currentTime=s+Math.max(0,Math.min(getClipDuration(),t));renderTimeline();}
-document.getElementById('timelineSeek').addEventListener('input',e=>setPlayhead(Number(e.target.value)/1000*getClipDuration()));
-document.getElementById('timelineTrack').addEventListener('click',e=>{const r=e.currentTarget.getBoundingClientRect();setPlayhead((e.clientX-r.left)/r.width*getClipDuration());});
+document.getElementById('timelineSeek').addEventListener('input',e=>setPlayhead(viewStart+Number(e.target.value)/1000*getViewDuration()));
+document.getElementById('timelineTrack').addEventListener('click',e=>{const r=e.currentTarget.getBoundingClientRect();setPlayhead(viewStart+(e.clientX-r.left)/r.width*getViewDuration());});
+document.getElementById('zoomIn').addEventListener('click',()=>{const t=getPlayheadTime();timelineZoom=Math.min(32,timelineZoom*2);viewStart=clampViewStart(t-getViewDuration()/2);renderTimeline();});
+document.getElementById('zoomOut').addEventListener('click',()=>{const t=getPlayheadTime();timelineZoom=Math.max(1,timelineZoom/2);viewStart=clampViewStart(t-getViewDuration()/2);renderTimeline();});
 document.getElementById('timelinePlay').addEventListener('click',()=>{if(!audio.src){alert('ارفع ملف التلاوة أولاً');return;}const s=Math.max(0,Number(startInput.value)||0),e=Number(endInput.value);if(audio.currentTime<s||audio.currentTime>=e)audio.currentTime=s;audio.play();});
 document.getElementById('timelinePause').addEventListener('click',()=>audio.pause());
 audio.addEventListener('timeupdate',renderTimeline);audio.addEventListener('loadedmetadata',renderTimeline);
