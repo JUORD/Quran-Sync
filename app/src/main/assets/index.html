@@ -251,6 +251,18 @@ document.getElementById('previewSync').addEventListener('click',()=>{
  },40);
 });
 
+async function saveBlobToAndroid(blob,fileName,mimeType){
+ if(!window.AndroidBridge||!window.AndroidBridge.beginFile(fileName,mimeType))throw new Error('تعذر إنشاء ملف التنزيل.');
+ const chunkSize=512*1024;
+ try{
+  for(let offset=0;offset<blob.size;offset+=chunkSize){
+   const part=blob.slice(offset,Math.min(offset+chunkSize,blob.size));
+   const dataUrl=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(part);});
+   if(!window.AndroidBridge.appendFileChunk(String(dataUrl).split(',')[1]))throw new Error('تعذر كتابة جزء من الفيديو.');
+  }
+  if(!window.AndroidBridge.finishFile())throw new Error('تعذر إغلاق ملف الفيديو.');
+ }catch(error){window.AndroidBridge.cancelFile();throw error;}
+}
 document.getElementById('renderMp4').addEventListener('click',async()=>{
  const file=fileInput.files&&fileInput.files[0];
  const api=document.getElementById('alignApi').value.trim().replace(/\/$/,'');
@@ -288,10 +300,9 @@ document.getElementById('renderMp4').addEventListener('click',async()=>{
    throw new Error(message);
   }
   const blob=await response.blob();
-  if(window.AndroidBridge&&window.AndroidBridge.saveFile){
-   const dataUrl=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(blob);});
-   window.AndroidBridge.saveFile(dataUrl,'quran-sync-1920x1080.mp4','video/mp4');
-   status.textContent='تم إرسال الفيديو إلى مجلد التنزيلات.';
+  if(window.AndroidBridge&&window.AndroidBridge.beginFile){
+   await saveBlobToAndroid(blob,'quran-sync-1920x1080.mp4','video/mp4');
+   status.textContent='تم حفظ الفيديو في مجلد التنزيلات.';
   }else{
    const url=URL.createObjectURL(blob);
    const link=document.createElement('a');link.href=url;link.download='quran-sync-1920x1080.mp4';
