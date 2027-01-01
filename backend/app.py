@@ -297,10 +297,11 @@ async def render_mp4(
             image_number += 1
 
         for item in cleaned:
-            start = max(0.0, item["start"])
+            start = max(cursor, 0.0, item["start"])
             end = min(duration, item["end"])
-            if start > cursor:
-                add_frame(black_path, start - cursor)
+            if item["start"] > cursor:
+                add_frame(black_path, item["start"] - cursor)
+                start = item["start"]
             if end > start:
                 word_path = os.path.join(temp_dir, f"word_{image_number:05d}.png")
                 make_word_frame(item["text"], font_path, word_path)
