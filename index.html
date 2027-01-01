@@ -84,8 +84,10 @@ footer{text-align:center;color:#777;font-size:11px;padding:10px 18px 28px}
 <section class="card">
 <h2>٥. إعدادات الفيديو</h2>
 <div class="grid"><div><label>نسبة العرض</label><input type="text" value="16:9" readonly></div><div><label>الدقة</label><input type="text" value="1920 × 1080" readonly></div></div>
-<label>الخط</label><input type="text" value="Lazer Regular" readonly>
-<p class="hint">يلزم إضافة ملف الخط إلى المشروع حتى يظهر بالشكل الأصلي على كل الأجهزة.</p>
+<label for="fontFile">ملف الخط Lazer Regular</label>
+<input id="fontFile" type="file" accept=".ttf,.otf,.woff,.woff2,font/ttf,font/otf">
+<p class="hint">ارفع ملف الخط من هاتفك بصيغة TTF أو OTF ليُستخدم في المعاينة. لا يتم رفعه إلى الخادم.</p>
+<p class="small" id="fontStatus">لم يتم تحميل ملف الخط بعد.</p>
 </section>
 </main>
 <footer>Quran Sync · الإصدار الأولي</footer>
@@ -95,7 +97,26 @@ const audio=document.getElementById('audio');
 const startInput=document.getElementById('start');
 const endInput=document.getElementById('end');
 const preview=document.getElementById('previewText');
-let objectUrl=null,rangeTimer=null;
+const fontFile=document.getElementById('fontFile');
+let objectUrl=null,rangeTimer=null,loadedFontUrl=null;
+const divineNames=new Set('الله الرحمن الرحيم الملك القدوس السلام المؤمن المهيمن العزيز الجبار المتكبر الخالق البارئ المصور الغفار القهار الوهاب الرزاق الفتاح العليم القابض الباسط الخافض الرافع المعز المذل السميع البصير الحكم العدل اللطيف الخبير الحليم العظيم الغفور الشكور العلي الكبير الحفيظ المقيت الحسيب الجليل الكريم الرقيب المجيب الواسع الحكيم الودود المجيد الباعث الشهيد الحق الوكيل القوي المتين الولي الحميد المحصي المبدئ المعيد المحيي المميت الحي القيوم الواجد الماجد الواحد الصمد القادر المقتدر المقدم المؤخر الأول الآخر الظاهر الباطن الوالي المتعالي البر التواب المنتقم العفو الرؤوف مالك الملك ذو الجلال والإكرام المقسط الجامع الغني المغني المانع الضار النافع النور الهادي البديع الباقي الوارث الرشيد الصبور'.split(' '));
+function normalizedArabic(word){return word.replace(/[\\u064B-\\u065F\\u0670\\u0640]/g,'').replace(/[،؛؟.!:]/g,'');}
+function showWord(element,word){
+ element.replaceChildren();
+ if(!word)return;
+ const span=document.createElement('span');
+ span.textContent=word;
+ if(divineNames.has(normalizedArabic(word)))span.className='allah';
+ element.appendChild(span);
+}
+fontFile.addEventListener('change',()=>{
+ const file=fontFile.files&&fontFile.files[0];if(!file)return;
+ if(loadedFontUrl)URL.revokeObjectURL(loadedFontUrl);
+ loadedFontUrl=URL.createObjectURL(file);
+ const font=new FontFace('Lazer Regular','url('+loadedFontUrl+')');
+ font.load().then(loaded=>{document.fonts.add(loaded);document.getElementById('fontStatus').textContent='تم تحميل الخط للمعاينة.';})
+ .catch(()=>{document.getElementById('fontStatus').textContent='تعذر قراءة ملف الخط. جرّب ملف TTF أو OTF صالحاً.';});
+});
 let timedWords=[],wordCursor=0,previewTimer=null;
 fileInput.addEventListener('change',()=>{
  const file=fileInput.files&&fileInput.files[0];if(!file)return;
@@ -170,7 +191,7 @@ document.getElementById('prepareWords').addEventListener('click',()=>{
  const groups=getSegmentWords();timedWords=[];
  groups.forEach(g=>g.words.forEach((word,index)=>timedWords.push({text:word,segmentIndex:g.segmentIndex,start:null,end:null})));
  wordCursor=0;renderWordList();
- document.getElementById('activeWord').textContent=timedWords[0]?.text||'لا توجد كلمات';
+ showWord(document.getElementById('activeWord'),timedWords[0]?.text||'لا توجد كلمات');
 });
 document.getElementById('markWord').addEventListener('click',()=>{
  if(!audio.src){alert('ارفع ملف التلاوة أولاً');return;}
@@ -181,14 +202,14 @@ document.getElementById('markWord').addEventListener('click',()=>{
  if(wordCursor>0)timedWords[wordCursor-1].end=t;
  timedWords[wordCursor].start=t;
  wordCursor++;
- document.getElementById('activeWord').textContent=timedWords[wordCursor]?.text||'اكتمل تسجيل الكلمات';
+ showWord(document.getElementById('activeWord'),timedWords[wordCursor]?.text||'اكتمل تسجيل الكلمات');
  renderWordList();
 });
 document.getElementById('undoWord').addEventListener('click',()=>{
  if(wordCursor===0)return;
  wordCursor--;timedWords[wordCursor].start=null;timedWords[wordCursor].end=null;
  if(wordCursor>0)timedWords[wordCursor-1].end=null;
- document.getElementById('activeWord').textContent=timedWords[wordCursor].text;
+ showWord(document.getElementById('activeWord'),timedWords[wordCursor].text);
  renderWordList();
 });
 document.getElementById('previewSync').addEventListener('click',()=>{
@@ -203,7 +224,7 @@ document.getElementById('previewSync').addEventListener('click',()=>{
   for(let i=0;i<timedWords.length;i++){
    if(timedWords[i].start<=t)current=timedWords[i];else break;
   }
-  document.getElementById('previewText').textContent=current?current.text:'';
+  showWord(document.getElementById('previewText'),current?current.text:'');
   if(audio.paused||audio.ended||audio.currentTime>=Number(endInput.value)){
    clearInterval(previewTimer);audio.pause();
   }
