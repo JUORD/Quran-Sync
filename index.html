@@ -243,7 +243,7 @@ document.getElementById('previewSync').addEventListener('click',()=>{
 
 document.getElementById('renderMp4').addEventListener('click',async()=>{
  const file=fileInput.files&&fileInput.files[0];
- const api=document.getElementById('alignApi').value.trim().replace(/\\/$/,'');
+ const api=document.getElementById('alignApi').value.trim().replace(/\/$/,'');
  const s=Math.max(0,Number(startInput.value)||0),e=Number(endInput.value);
  if(!file){alert('ارفع ملف التلاوة أولاً');return;}
  if(!api){alert('ضع رابط خادم تصدير الفيديو بعد نشره.');return;}
