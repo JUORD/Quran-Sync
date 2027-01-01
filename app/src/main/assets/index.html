@@ -1,0 +1,315 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#050505">
+<title>Quran Sync</title>
+<style>
+:root{color-scheme:dark;--bg:#050505;--panel:#111;--line:#292929;--muted:#999;--gold:#e2c45b;--white:#f7f7f7}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--white);font-family:Arial,sans-serif;line-height:1.7}
+header{padding:22px 18px 14px;border-bottom:1px solid var(--line);position:sticky;top:0;background:#080808;z-index:3}
+h1{font-size:22px;margin:0}header p{margin:2px 0 0;color:var(--muted);font-size:13px}
+main{max-width:760px;margin:auto;padding:18px;display:grid;gap:16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:15px;padding:16px}
+h2{font-size:16px;margin:0 0 12px}.hint{color:var(--muted);font-size:12px;margin:5px 0 12px}
+label{display:block;font-size:13px;margin:9px 0 5px;color:#ddd}
+input,textarea,button{font:inherit}input[type=file],input[type=text],input[type=number],textarea{width:100%;background:#080808;border:1px solid #343434;color:white;border-radius:9px;padding:10px}
+textarea{min-height:155px;resize:vertical}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+button{border:0;border-radius:10px;padding:11px 14px;background:var(--gold);color:#111;font-weight:700;cursor:pointer}
+button.secondary{background:#242424;color:white;border:1px solid #3a3a3a}
+.actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:12px}
+audio{width:100%;margin-top:12px}
+.preview{min-height:210px;background:#000;border:1px solid #242424;border-radius:12px;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px}
+.previewText{font-family:'Lazer Regular',Arial,sans-serif;font-size:clamp(22px,5vw,36px);line-height:1.9;max-width:100%;overflow-wrap:anywhere}
+.word{color:#fff}.allah{color:#f0cf48}
+.small{font-size:12px;color:var(--muted)}
+.timelinePanel{background:#090909;border:1px solid #303030;border-radius:11px;padding:12px;margin-top:12px}
+.timelineTop,.timelineScale{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:#bbb}
+#timelineSeek{width:100%;accent-color:var(--gold);margin:14px 0 4px}
+.timelineTrack{height:48px;position:relative;background:repeating-linear-gradient(90deg,#222 0,#222 1px,transparent 1px,transparent 10%);border:1px solid #383838;border-radius:7px;overflow:hidden;margin-top:8px}
+.timelineWord{position:absolute;top:7px;height:32px;border-radius:5px;background:#426d9b;color:white;font-size:11px;overflow:hidden;white-space:nowrap;padding:3px 5px;min-width:3px}
+.timelineWord.selected{background:#b58b36;outline:2px solid #f5d66b}
+.timelineCursor{position:absolute;top:0;bottom:0;width:2px;background:#fff;z-index:2;pointer-events:none}
+.wordItem{cursor:pointer}.wordItem.selected{border-color:var(--gold);background:#1b1910}
+.segment{padding:10px;border:1px solid #303030;border-radius:9px;margin-top:8px;white-space:pre-wrap}
+.status{font-size:12px;color:var(--gold);margin-top:8px}
+footer{text-align:center;color:#777;font-size:11px;padding:10px 18px 28px}
+@media(max-width:480px){main{padding:12px}.card{padding:13px}.grid{gap:8px}}
+</style>
+</head>
+<body>
+<header><h1>Quran Sync</h1><p>مزامنة التلاوة مع النص القرآني</p></header>
+<main>
+<section class="card">
+<h2>١. ملف التلاوة</h2>
+<label for="audioFile">ارفع التسجيل الكامل</label>
+<input id="audioFile" type="file" accept="audio/*">
+<div class="grid">
+<div><label for="start">بداية المقطع (ثانية)</label><input id="start" type="number" min="0" step="0.01" value="7"></div>
+<div><label for="end">نهاية المقطع (ثانية)</label><input id="end" type="number" min="0" step="0.01" value="188"></div>
+</div>
+<audio id="audio" controls></audio>
+<div class="actions"><button id="playRange" type="button">تشغيل الجزء المحدد</button><button id="stopRange" class="secondary" type="button">إيقاف</button></div>
+<p class="hint">التوقيت هنا لاستخراج جزء من التسجيل فقط، وليس لتوقيت تقسيمات النص.</p>
+</section>
+<section class="card">
+<h2>٢. تقسيم النص</h2>
+<label for="textInput">اكتب كل تقسيمة في سطر مستقل</label>
+<textarea id="textInput" placeholder="اكتب التقسيمة الأولى هنا&#10;اكتب التقسيمة الثانية هنا&#10;اكتب التقسيمة الثالثة هنا"></textarea>
+<p class="hint">يمكن أن تكون التقسيمة آية كاملة أو جزءاً من آية. لا تضع توقيتاً بجانبها.</p>
+<div class="actions"><button id="buildSegments" type="button">عرض التقسيمات</button></div>
+<div id="segments"></div>
+</section>
+<section class="card">
+<h2>٣. معاينة القالب</h2>
+<div class="preview"><div id="previewText" class="previewText">ستظهر كلمات التلاوة هنا</div></div>
+<p class="hint">خلفية سوداء، نص أبيض، وأسماء الله الحسنى باللون الأصفر. الخط المطلوب: Lazer Regular.</p>
+<div class="status" id="syncStatus">واجهة النسخة الأولية — محرك المزامنة الصوتية قيد التنفيذ.</div>
+</section>
+<section class="card">
+<h2>٤. محرّر التوقيت اليدوي</h2>
+<p class="hint">اختر كلمة من القائمة. حرّك المؤشر إلى بداية نطقها وثبّت البداية، ثم حرّكه إلى نهاية نطقها وثبّت النهاية. يمكنك اختيار أي كلمة وتعديل توقيتها لاحقاً.</p>
+<div class="preview" style="min-height:105px"><div id="activeWord" class="previewText">اختر كلمة للبدء</div></div>
+<div class="timelinePanel">
+<div class="timelineTop"><strong>المسار الزمني</strong><span id="playheadLabel">00:00.00</span></div>
+<input id="timelineSeek" type="range" min="0" max="1000" value="0" step="1" aria-label="المؤشر الزمني">
+<div class="timelineScale"><span id="scaleStart">00:00</span><span id="scaleMiddle">00:00</span><span id="scaleEnd">00:00</span></div>
+<div id="timelineTrack" class="timelineTrack"></div>
+<div class="actions"><button id="timelinePlay" type="button">تشغيل</button><button id="timelinePause" class="secondary" type="button">إيقاف</button><button id="zoomOut" class="secondary" type="button">− تصغير</button><button id="zoomIn" class="secondary" type="button">+ تكبير</button></div>
+<p class="hint">اسحب شريط المؤشر أو اضغط على المسار للانتقال إلى موضع الصوت.</p>
+</div>
+<div class="actions">
+<button id="prepareWords" type="button" class="secondary">تحميل كلمات التقسيمات</button>
+<button id="setWordStart" type="button">تثبيت بداية الكلمة</button>
+<button id="setWordEnd" type="button">تثبيت نهاية الكلمة</button>
+<button id="undoWord" type="button" class="secondary">تراجع عن آخر تعديل</button>
+</div>
+<p id="wordProgress" class="status">لم يتم تجهيز الكلمات بعد.</p>
+<div id="wordList"></div>
+<label for="alignApi">رابط خادم تصدير الفيديو</label>
+<input id="alignApi" type="text" inputmode="url" placeholder="رابط خادم Quran Sync بعد نشره">
+<p class="hint">لا نحتاج إلى نموذج ذكاء اصطناعي للمحاذاة. الخادم مطلوب فقط لتصدير ملف MP4.</p>
+<div class="actions">
+<button id="previewSync" type="button">معاينة التزامن</button>
+<button id="renderMp4" type="button">تصدير فيديو MP4 بدقة 1080p</button>
+<button id="downloadTiming" type="button" class="secondary">تنزيل بيانات التوقيت</button>
+</div>
+<p class="small">خلفية سوداء، كلمة واحدة في كل لحظة، مع تأثير الظهور والاختفاء التدريجي.</p>
+</section>
+<section class="card">
+<h2>٥. إعدادات الفيديو</h2>
+<div class="grid"><div><label>نسبة العرض</label><input type="text" value="16:9" readonly></div><div><label>الدقة</label><input type="text" value="1920 × 1080" readonly></div></div>
+<label for="fontFile">ملف الخط Lazer Regular</label>
+<input id="fontFile" type="file" accept=".ttf,.otf,.woff,.woff2,font/ttf,font/otf">
+<p class="hint">ارفع ملف الخط من هاتفك بصيغة TTF أو OTF ليُستخدم في المعاينة. لا يتم رفعه إلى الخادم.</p>
+<p class="small" id="fontStatus">لم يتم تحميل ملف الخط بعد.</p>
+</section>
+</main>
+<footer>Quran Sync · الإصدار الأولي</footer>
+<script>
+const fileInput=document.getElementById('audioFile');
+const audio=document.getElementById('audio');
+const startInput=document.getElementById('start');
+const endInput=document.getElementById('end');
+const preview=document.getElementById('previewText');
+const fontFile=document.getElementById('fontFile');
+let objectUrl=null,rangeTimer=null,loadedFontUrl=null;
+const divineNames=new Set('الله الرحمن الرحيم الملك القدوس السلام المؤمن المهيمن العزيز الجبار المتكبر الخالق البارئ المصور الغفار القهار الوهاب الرزاق الفتاح العليم القابض الباسط الخافض الرافع المعز المذل السميع البصير الحكم العدل اللطيف الخبير الحليم العظيم الغفور الشكور العلي الكبير الحفيظ المقيت الحسيب الجليل الكريم الرقيب المجيب الواسع الحكيم الودود المجيد الباعث الشهيد الحق الوكيل القوي المتين الولي الحميد المحصي المبدئ المعيد المحيي المميت الحي القيوم الواجد الماجد الواحد الصمد القادر المقتدر المقدم المؤخر الأول الآخر الظاهر الباطن الوالي المتعالي البر التواب المنتقم العفو الرؤوف مالك الملك ذو الجلال والإكرام المقسط الجامع الغني المغني المانع الضار النافع النور الهادي البديع الباقي الوارث الرشيد الصبور'.split(' '));
+function normalizedArabic(word){return word.replace(/[\u064B-\u065F\u0670\u0640]/g,'').replace(/[،؛؟.!:]/g,'');}
+function showWord(element,word){
+ element.replaceChildren();
+ if(!word)return;
+ const span=document.createElement('span');
+ span.textContent=word;
+ if(divineNames.has(normalizedArabic(word)))span.className='allah';
+ element.appendChild(span);
+}
+fontFile.addEventListener('change',()=>{
+ const file=fontFile.files&&fontFile.files[0];if(!file)return;
+ if(loadedFontUrl)URL.revokeObjectURL(loadedFontUrl);
+ loadedFontUrl=URL.createObjectURL(file);
+ const font=new FontFace('Lazer Regular','url('+loadedFontUrl+')');
+ font.load().then(loaded=>{document.fonts.add(loaded);document.getElementById('fontStatus').textContent='تم تحميل الخط للمعاينة.';})
+ .catch(()=>{document.getElementById('fontStatus').textContent='تعذر قراءة ملف الخط. جرّب ملف TTF أو OTF صالحاً.';});
+});
+let timedWords=[],selectedWordIndex=0,previewTimer=null,timelineZoom=1,viewStart=0;
+fileInput.addEventListener('change',()=>{
+ const file=fileInput.files&&fileInput.files[0];if(!file)return;
+ if(objectUrl)URL.revokeObjectURL(objectUrl);
+ objectUrl=URL.createObjectURL(file);audio.src=objectUrl;
+ audio.onloadedmetadata=()=>{endInput.value=Math.floor(audio.duration*100)/100;};
+});
+document.getElementById('playRange').addEventListener('click',()=>{
+ if(!audio.src){alert('ارفع ملف التلاوة أولاً');return;}
+ const s=Math.max(0,Number(startInput.value)||0),e=Number(endInput.value);
+ if(!(e>s)){alert('يجب أن يكون وقت النهاية أكبر من البداية');return;}
+ audio.currentTime=s;audio.play();
+ clearInterval(rangeTimer);
+ rangeTimer=setInterval(()=>{if(audio.currentTime>=e){audio.pause();clearInterval(rangeTimer);}},80);
+});
+document.getElementById('stopRange').addEventListener('click',()=>{audio.pause();clearInterval(rangeTimer);});
+document.getElementById('buildSegments').addEventListener('click',()=>{
+ const lines=document.getElementById('textInput').value.split(/\n+/).map(x=>x.trim()).filter(Boolean);
+ const root=document.getElementById('segments');root.replaceChildren();
+ lines.forEach((line,i)=>{const el=document.createElement('div');el.className='segment';el.textContent=(i+1)+'. '+line;root.appendChild(el);});
+ if(lines.length)preview.textContent=lines[0];
+});
+
+function getSegmentWords(){
+ const lines=document.getElementById('textInput').value.split(/\n+/).map(x=>x.trim()).filter(Boolean);
+ return lines.map((line,segmentIndex)=>({segmentIndex,text:line,words:line.split(/\s+/).filter(Boolean)}));
+}
+function renderWordList(){
+ const root=document.getElementById('wordList');root.replaceChildren();
+ timedWords.forEach((w,i)=>{
+  const el=document.createElement('div');el.className='segment wordItem'+(i===selectedWordIndex?' selected':'');
+  el.addEventListener('click',()=>selectWord(i));
+  const title=document.createElement('div');title.textContent=(i+1)+'. '+w.text+(i===selectedWordIndex?' — محددة':'');el.appendChild(title);
+  const details=document.createElement('div');details.className='small';
+  details.textContent='البداية: '+(w.start===null?'—':formatTime(w.start))+' | النهاية: '+(w.end===null?'—':formatTime(w.end));
+  el.appendChild(details);root.appendChild(el);
+ });
+ renderWordListProgressOnly();renderTimeline();
+}
+function renderWordListProgressOnly(){
+ document.getElementById('wordProgress').textContent='اكتمل توقيت '+timedWords.filter(w=>w.start!==null&&w.end!==null).length+' من '+timedWords.length+' كلمة. اضغط على أي كلمة لتعديلها.';
+}
+document.getElementById('prepareWords').addEventListener('click',()=>{
+ const groups=getSegmentWords();timedWords=[];
+ groups.forEach(g=>g.words.forEach((word,index)=>timedWords.push({text:word,segmentIndex:g.segmentIndex,start:null,end:null})));
+ selectedWordIndex=0;renderWordList();
+ showWord(document.getElementById('activeWord'),timedWords[0]?.text||'لا توجد كلمات');
+});
+
+document.getElementById('setWordStart').addEventListener('click',()=>{
+ if(!timedWords.length){alert('حمّل الكلمات أولاً.');return;}
+ const t=getPlayheadTime(),w=timedWords[selectedWordIndex];
+ w.start=t;if(w.end!==null&&w.end<=t)w.end=null;
+ renderWordList();selectWord(selectedWordIndex);
+});
+document.getElementById('setWordEnd').addEventListener('click',()=>{
+ if(!timedWords.length){alert('حمّل الكلمات أولاً.');return;}
+ const t=getPlayheadTime(),w=timedWords[selectedWordIndex];
+ if(w.start===null){alert('ثبّت بداية هذه الكلمة أولاً.');return;}
+ if(t<=w.start){alert('النهاية يجب أن تكون بعد البداية.');return;}
+ w.end=t;renderWordList();selectWord(selectedWordIndex);
+});
+document.getElementById('undoWord').addEventListener('click',()=>{
+ if(!timedWords.length)return;
+ const w=timedWords[selectedWordIndex];
+ if(w.end!==null)w.end=null;else w.start=null;
+ renderWordList();selectWord(selectedWordIndex);
+});
+
+function getClipDuration(){return Math.max(0,Number(endInput.value)-Math.max(0,Number(startInput.value)||0));}
+function getPlayheadTime(){return Math.min(getClipDuration(),Math.max(0,audio.currentTime-Math.max(0,Number(startInput.value)||0)));}
+function formatTime(t){t=Math.max(0,t||0);return String(Math.floor(t/60)).padStart(2,'0')+':'+(t%60).toFixed(2).padStart(5,'0');}
+function selectWord(i){if(!timedWords.length)return;selectedWordIndex=Math.max(0,Math.min(i,timedWords.length-1));showWord(document.getElementById('activeWord'),timedWords[selectedWordIndex].text);renderWordList();}
+function getViewDuration(){return getClipDuration()/timelineZoom;}
+function clampViewStart(value){return Math.max(0,Math.min(Math.max(0,getClipDuration()-getViewDuration()),value));}
+function renderTimeline(){
+ const d=getClipDuration(),track=document.getElementById('timelineTrack'),seek=document.getElementById('timelineSeek');if(!track||!seek)return;
+ const t=getPlayheadTime(),vd=getViewDuration(),ve=Math.min(d,viewStart+vd);
+ seek.value=vd?Math.round(Math.max(0,Math.min(1,(t-viewStart)/vd))*1000):0;
+ document.getElementById('playheadLabel').textContent=formatTime(t);
+ document.getElementById('scaleStart').textContent=formatTime(viewStart);document.getElementById('scaleMiddle').textContent=formatTime(viewStart+vd/2);document.getElementById('scaleEnd').textContent=formatTime(ve);
+ track.replaceChildren();
+ timedWords.forEach((w,i)=>{
+  if(w.start===null||w.end===null||!d||w.end<=viewStart||w.start>=ve)return;
+  const left=Math.max(w.start,viewStart),right=Math.min(w.end,ve),bar=document.createElement('div');
+  bar.className='timelineWord'+(i===selectedWordIndex?' selected':'');bar.style.left=((left-viewStart)/vd*100)+'%';bar.style.width=Math.max(.6,(right-left)/vd*100)+'%';bar.textContent=w.text;
+  bar.addEventListener('click',ev=>{ev.stopPropagation();selectWord(i);setPlayhead(w.start);});track.appendChild(bar);
+ });
+ const cursor=document.createElement('div');cursor.className='timelineCursor';cursor.style.left=(vd?Math.max(0,Math.min(100,(t-viewStart)/vd*100)):0)+'%';track.appendChild(cursor);
+}
+function setPlayhead(t){const s=Math.max(0,Number(startInput.value)||0);audio.currentTime=s+Math.max(0,Math.min(getClipDuration(),t));renderTimeline();}
+document.getElementById('timelineSeek').addEventListener('input',e=>setPlayhead(viewStart+Number(e.target.value)/1000*getViewDuration()));
+document.getElementById('timelineTrack').addEventListener('click',e=>{const r=e.currentTarget.getBoundingClientRect();setPlayhead(viewStart+(e.clientX-r.left)/r.width*getViewDuration());});
+document.getElementById('zoomIn').addEventListener('click',()=>{const t=getPlayheadTime();timelineZoom=Math.min(32,timelineZoom*2);viewStart=clampViewStart(t-getViewDuration()/2);renderTimeline();});
+document.getElementById('zoomOut').addEventListener('click',()=>{const t=getPlayheadTime();timelineZoom=Math.max(1,timelineZoom/2);viewStart=clampViewStart(t-getViewDuration()/2);renderTimeline();});
+document.getElementById('timelinePlay').addEventListener('click',()=>{if(!audio.src){alert('ارفع ملف التلاوة أولاً');return;}const s=Math.max(0,Number(startInput.value)||0),e=Number(endInput.value);if(audio.currentTime<s||audio.currentTime>=e)audio.currentTime=s;audio.play();});
+document.getElementById('timelinePause').addEventListener('click',()=>audio.pause());
+audio.addEventListener('timeupdate',renderTimeline);audio.addEventListener('loadedmetadata',renderTimeline);
+document.getElementById('previewSync').addEventListener('click',()=>{
+ if(!timedWords.length||timedWords.some(w=>w.start===null||w.end===null)){alert('ثبّت بداية ونهاية كل الكلمات أولاً.');return;}
+ if(!audio.src){alert('ارفع ملف التلاوة أولاً');return;}
+ clearInterval(previewTimer);
+ const offset=Math.max(0,Number(startInput.value)||0);
+ audio.currentTime=offset;audio.play();
+ previewTimer=setInterval(()=>{
+  const t=audio.currentTime-offset;
+  let current=null;
+  for(let i=0;i<timedWords.length;i++){
+   if(t>=timedWords[i].start&&t<timedWords[i].end){current=timedWords[i];break;}
+  }
+  showWord(document.getElementById('previewText'),current?current.text:'');
+  if(audio.paused||audio.ended||audio.currentTime>=Number(endInput.value)){
+   clearInterval(previewTimer);audio.pause();
+  }
+ },40);
+});
+
+document.getElementById('renderMp4').addEventListener('click',async()=>{
+ const file=fileInput.files&&fileInput.files[0];
+ const api=document.getElementById('alignApi').value.trim().replace(/\/$/,'');
+ const s=Math.max(0,Number(startInput.value)||0),e=Number(endInput.value);
+ if(!file){alert('ارفع ملف التلاوة أولاً');return;}
+ if(!api){alert('ضع رابط خادم تصدير الفيديو بعد نشره.');return;}
+ if(!timedWords.length||timedWords.some(w=>w.start===null||w.end===null)){alert('ثبّت بداية ونهاية كل الكلمات أولاً.');return;}
+ if(!(e>s)){alert('تحقق من بداية المقطع ونهايته.');return;}
+ const duration=e-s;
+ const exportWords=timedWords.map((w,i)=>({
+  text:w.text,
+  start:Number(w.start),
+  end:w.end===null||w.end===undefined
+   ?(timedWords[i+1]&&timedWords[i+1].start!==null?Number(timedWords[i+1].start):duration)
+   :Number(w.end)
+ }));
+ if(exportWords.some(w=>!Number.isFinite(w.start)||!Number.isFinite(w.end)||w.end<=w.start)){
+  alert('يوجد توقيت غير صحيح. راجع بداية ونهاية كل كلمة.');return;
+ }
+ const button=document.getElementById('renderMp4');
+ const status=document.getElementById('syncStatus');
+ button.disabled=true;button.textContent='جارٍ تجهيز الفيديو...';
+ status.textContent='يتم الآن إنشاء إطارات 1920×1080 وتركيب الصوت. قد تستغرق العملية وقتاً.';
+ const form=new FormData();
+ form.append('audio_file',file);
+ form.append('words_json',JSON.stringify(exportWords));
+ form.append('clip_start',String(s));
+ form.append('clip_end',String(e));
+ if(fontFile.files&&fontFile.files[0])form.append('font_file',fontFile.files[0]);
+ try{
+  const response=await fetch(api+'/render',{method:'POST',body:form});
+  if(!response.ok){
+   let message='فشل تصدير الفيديو';
+   try{const data=await response.json();message=data.detail||message;}catch(_){}
+   throw new Error(message);
+  }
+  const blob=await response.blob();
+  if(window.AndroidBridge&&window.AndroidBridge.saveFile){
+   const dataUrl=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(blob);});
+   window.AndroidBridge.saveFile(dataUrl,'quran-sync-1920x1080.mp4','video/mp4');
+   status.textContent='تم إرسال الفيديو إلى مجلد التنزيلات.';
+  }else{
+   const url=URL.createObjectURL(blob);
+   const link=document.createElement('a');link.href=url;link.download='quran-sync-1920x1080.mp4';
+   document.body.appendChild(link);link.click();link.remove();
+   setTimeout(()=>URL.revokeObjectURL(url),60000);
+   status.textContent='اكتمل إنشاء ملف MP4. تحقق من تشغيله ومزامنة الكلمات قبل اعتماده.';
+  }
+ }catch(error){
+  status.textContent='تعذر التصدير: '+error.message;
+ }finally{
+  button.disabled=false;button.textContent='تصدير فيديو MP4 بدقة 1080p';
+ }
+});
+document.getElementById('downloadTiming').addEventListener('click',()=>{
+ if(!timedWords.length){alert('لا توجد بيانات توقيت لتنزيلها');return;}
+ const blob=new Blob([JSON.stringify({start:Number(startInput.value)||0,end:Number(endInput.value)||0,words:timedWords},null,2)],{type:'application/json'});
+ const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='quran-sync-timings.json';a.click();URL.revokeObjectURL(url);
+});
+</script>
+</body>
+</html>
