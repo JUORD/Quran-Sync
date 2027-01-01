@@ -167,6 +167,7 @@ import json
 import shutil
 import subprocess
 from fastapi.responses import FileResponse
+from starlette.background import BackgroundTask
 from PIL import Image, ImageDraw, ImageFont, features
 
 
@@ -314,9 +315,9 @@ async def render_mp4(
         with open(concat_path, "w", encoding="utf-8") as manifest:
             for path, seconds in sequence:
                 safe_path = path.replace("'", "'\\''")
-                manifest.write(f"file '{safe_path}'\\n")
-                manifest.write(f"duration {seconds:.6f}\\n")
-            manifest.write(f"file '{sequence[-1][0]}'\\n")
+                manifest.write(f"file '{safe_path}'\n")
+                manifest.write(f"duration {seconds:.6f}\n")
+            manifest.write(f"file '{sequence[-1][0]}'\n")
 
         output_path = os.path.join(temp_dir, "quran-sync-1080p.mp4")
         command = [
@@ -339,7 +340,7 @@ async def render_mp4(
             output_path,
             media_type="video/mp4",
             filename="quran-sync-1920x1080.mp4",
-            background=None,
+            background=BackgroundTask(shutil.rmtree, temp_dir, ignore_errors=True),
         )
     except HTTPException:
         shutil.rmtree(temp_dir, ignore_errors=True)
