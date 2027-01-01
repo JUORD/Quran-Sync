@@ -45,7 +45,7 @@ Send multipart form data:
 - `clip_end`: selected excerpt end in the original recording
 - `font_file`: optional TTF/OTF font upload (the frontend forwards the selected Lazer Regular file)
 
-The renderer creates a black 1920×1080 frame for each timed word, keeps ordinary words white, highlights recognized Divine Names in yellow, and combines the frames with the selected audio excerpt. Gaps between timed words are black. The output is downloaded as `quran-sync-1920x1080.mp4`.
+The renderer creates a black 1920×1080 frame for each timed word, fades each word in over 300 ms and fades it out over 300 ms, keeps ordinary words white, highlights recognized Divine Names in yellow, and combines the frames with the selected audio excerpt. Gaps between timed words are black. The output is downloaded as `quran-sync-1920x1080.mp4`.
 
 If no font is uploaded, the server uses its installed DejaVu fallback. For the intended typography, upload the Lazer Regular font file. Rendering is server-side and can take time on CPU.
 
